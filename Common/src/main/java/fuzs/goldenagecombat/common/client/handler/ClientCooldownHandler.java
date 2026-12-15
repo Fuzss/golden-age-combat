@@ -3,6 +3,7 @@ package fuzs.goldenagecombat.common.client.handler;
 import fuzs.goldenagecombat.common.GoldenAgeCombat;
 import fuzs.goldenagecombat.common.config.CommonConfig;
 import fuzs.goldenagecombat.common.config.ServerConfig;
+import fuzs.puzzleslib.common.api.client.core.v2.context.HudLayersContext;
 import net.minecraft.client.AttackIndicatorStatus;
 import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.Minecraft;
@@ -13,35 +14,37 @@ import net.minecraft.client.gui.components.OptionsList;
 import net.minecraft.client.gui.components.Tooltip;
 import net.minecraft.client.gui.screens.options.VideoSettingsScreen;
 import net.minecraft.network.chat.Component;
-import org.jspecify.annotations.Nullable;
 
 public class ClientCooldownHandler {
     private static final Component ATTACK_INDICATOR_TOOLTIP = Component.literal(String.format(
             "Attack Indicator has been disabled by %s mod.",
             GoldenAgeCombat.MOD_NAME));
 
-    @Nullable
-    private static AttackIndicatorStatus attackIndicator;
+    public static HudLayersContext.Layer replaceAttackIndicatorLayer(HudLayersContext.Layer layer) {
+        return new HudLayersContext.Layer() {
+            @Override
+            public void extractRenderState(GuiGraphicsExtractor guiGraphics) {
+                if (!GoldenAgeCombat.CONFIG.get(CommonConfig.class).removeAttackCooldown) {
+                    layer.extractRenderState(guiGraphics);
+                    return;
+                }
 
-    public static void onBeforeRenderGui(GuiGraphicsExtractor guiGraphics, DeltaTracker deltaTracker) {
-        if (!GoldenAgeCombat.CONFIG.get(CommonConfig.class).removeAttackCooldown) return;
-        // this will mostly just remove the attack indicator, except for one niche case when looking at an entity
-        // just for that reason the whole indicator is also disabled later on
-        // indicator would otherwise render when looking at an entity, even when there is no cooldown
-        if (attackIndicator == null) {
-            Options options = Minecraft.getInstance().options;
-            attackIndicator = options.attackIndicator().get();
-            options.attackIndicator().set(AttackIndicatorStatus.OFF);
-        }
-    }
+                Options options = Minecraft.getInstance().options;
+                AttackIndicatorStatus attackIndicator = options.attackIndicator().get();
+                options.attackIndicator().set(AttackIndicatorStatus.OFF);
+                try {
+                    layer.extractRenderState(guiGraphics);
+                } finally {
+                    // reset to old value; don't just leave this disabled as it'll change the vanilla setting permanently in options.txt, which no mod should do imo
+                    options.attackIndicator().set(attackIndicator);
+                }
+            }
 
-    public static void onAfterRenderGui(GuiGraphicsExtractor guiGraphics, DeltaTracker deltaTracker) {
-        if (!GoldenAgeCombat.CONFIG.get(CommonConfig.class).removeAttackCooldown) return;
-        // reset to old value; don't just leave this disabled as it'll change the vanilla setting permanently in options.txt, which no mod should do imo
-        if (attackIndicator != null) {
-            Minecraft.getInstance().options.attackIndicator().set(attackIndicator);
-            attackIndicator = null;
-        }
+            @Override
+            public void update(DeltaTracker deltaTracker) {
+                layer.update(deltaTracker);
+            }
+        };
     }
 
     public static void onAfterInit(VideoSettingsScreen screen, int screenWidth, int screenHeight) {

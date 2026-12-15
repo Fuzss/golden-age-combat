@@ -2,7 +2,7 @@ package fuzs.goldenagecombat.common.client;
 
 import fuzs.goldenagecombat.common.client.handler.ClientCooldownHandler;
 import fuzs.puzzleslib.common.api.client.core.v1.ClientModConstructor;
-import fuzs.puzzleslib.common.api.client.event.v1.gui.RenderGuiEvents;
+import fuzs.puzzleslib.common.api.client.core.v2.context.HudLayersContext;
 import fuzs.puzzleslib.common.api.client.event.v1.gui.ScreenEvents;
 import net.minecraft.client.gui.screens.options.VideoSettingsScreen;
 
@@ -14,8 +14,12 @@ public class GoldenAgeCombatClient implements ClientModConstructor {
     }
 
     private static void registerEventHandlers() {
-        RenderGuiEvents.BEFORE.register(ClientCooldownHandler::onBeforeRenderGui);
-        RenderGuiEvents.AFTER.register(ClientCooldownHandler::onAfterRenderGui);
         ScreenEvents.afterInit(VideoSettingsScreen.class).register(ClientCooldownHandler::onAfterInit);
+    }
+
+    @Override
+    public void onRegisterHudLayers(HudLayersContext context) {
+        context.replaceHudLayer(HudLayersContext.CROSSHAIR, ClientCooldownHandler::replaceAttackIndicatorLayer);
+        context.replaceHudLayer(HudLayersContext.HOTBAR, ClientCooldownHandler::replaceAttackIndicatorLayer);
     }
 }
